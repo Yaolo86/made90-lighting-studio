@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MADE90 灯效面板</title><style><!--PANEL_STYLE--></style></head>
+<body><div class="shell"><aside>
+<div class="brand"><span class="appmark" aria-hidden="true"><i>&#xE765;</i></span><div><strong>耀感灯控</strong><small>MADE90</small></div></div>
+<nav aria-label="灯效导航">
+<div class="group">工作台</div><button data-page="general" class="nav active" aria-current="page"><i>&#xE790;</i>灯光与配色</button>
+<div class="group">效果设置</div><button data-page="touch" class="nav"><i>&#xE815;</i>指尖热区</button><button data-page="music" class="nav"><i>&#xE8D6;</i>音乐律动</button>
+</nav>
+<div class="aside-bottom"><div class="device"><span class="deviceicon"><i>&#xE765;</i></span><div><strong>MADE90</strong><small>2.4G 无线灯控</small></div></div>
+<button class="service badge" id="service" type="button" disabled><span class="dot"></span><span id="serviceText">正在检查灯控</span></button></div>
+</aside><div class="workspace"><div class="titlebar"><div class="pywebview-drag-region" id="dragbar"></div><div class="window-controls" aria-label="窗口控制"><button data-win="minimize" aria-label="最小化" title="最小化"><span class="minus"></span></button><button data-win="maximize" aria-label="最大化或还原" title="最大化 / 还原"><span class="square"></span></button><button data-win="close" aria-label="关闭面板" title="关闭面板，灯控继续运行"><span class="cross"></span></button></div></div><main><div class="content">
+<header><div><h1 id="pageTitle">灯光与配色</h1><p id="intro">调整键盘背光和顶部灯带的亮度与渐变色。</p></div><span id="saved" role="status">正在读取设置</span></header>
+<section class="card preview"><div class="cardhead"><span class="tile blue"><i>&#xE765;</i></span><div><h2>键盘预览</h2><p id="frameStatus">等待键盘确认灯光帧</p></div><div class="preview-actions"><div class="seg"><button id="live" aria-pressed="true">实时同步</button><button id="demo" aria-pressed="false">效果试播</button></div><button hidden class="quiet try" id="sample"><i>&#xE768;</i>模拟节拍</button></div></div>
+<div class="stage"><div class="deck" id="deck" aria-label="MADE90 键位示意"><div class="strip" id="strip"></div><div id="keys"></div></div></div></section>
+<div id="controls"></div><footer><span><i>&#xE73E;</i> 设置自动保存，关闭面板后灯效继续运行</span><button id="reset" class="quiet">恢复默认</button></footer>
+</div></main></div></div>
+<dialog id="confirm"><h2>恢复默认灯效？</h2><p>配色、亮度、两层速度、范围和音乐灵敏度都将恢复为初始值。</p><div><button class="quiet" id="cancel">取消</button><button class="primary" id="applyReset">恢复默认</button></div></dialog>
+<script id="lamps" type="application/json"><!--PANEL_LAMPS--></script><script id="geometry" type="application/json"><!--PANEL_LAYOUT--></script><script><!--PANEL_SCRIPT--></script></body></html>
+
