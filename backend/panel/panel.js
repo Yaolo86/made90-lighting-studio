@@ -18,6 +18,7 @@ const sliders = {
 const layout = JSON.parse($('#geometry').textContent);
 let current='general', values, defaults, limits, api;
 let pending={}, saving=false, retryTimer, pulses=[], beatTime=-10000, frameId=0, exampleKey=10;
+let revision=0, applyingProfile=false;
 let showSwatch=true;
 const keys=[];
 function message(text, error=false){$('#saved').textContent=text;$('#saved').classList.toggle('error',error)}
@@ -37,9 +38,18 @@ async function writeChanges(){
   }
 }
 function update(changes){
+  revision++;
   showSwatch=true;
   Object.assign(values,changes);Object.assign(pending,changes);
   message('正在保存…');writeChanges();syncControls();draw();
+}
+async function waitForSave(){
+  const deadline=Date.now()+2000;
+  while(saving||Object.keys(pending).length){
+    if(Date.now()>=deadline)return false;
+    await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  return true;
 }
 const icon = n => '<i aria-hidden="true">&#x'+n+';</i>';
 function heading(glyph,color,title,desc){
@@ -133,26 +143,37 @@ function render(){
   syncControls();draw();
 }
 async function bindProfiles(){
-  const list=$('#profileList');
+  const list=$('#profileList'),load=$('#loadProfile'),store=$('#storeProfile'),nameField=$('#profileName');
   async function refresh(name){
     const names=await api.profile('list','');
+    if(!list.isConnected)return;
     list.replaceChildren(...names.map(n=>new Option(n,n)));
     if(!names.length)list.add(new Option('尚无方案',''));
     if(name)list.value=name;
-    $('#loadProfile').disabled=!names.length;
+    load.disabled=!names.length;
   }
-  $('#storeProfile').onclick=async()=>{
-    const name=$('#profileName').value.trim();
+  store.onclick=async()=>{
+    const name=nameField.value.trim();
     if(!name){message('请输入方案名称',true);return}
-    try{await api.save(values);await api.profile('save',name);await refresh(name);$('#profileName').value='';message('方案已保存')}
+    store.disabled=true;
+    try{
+      if(!await waitForSave()){message('请等待当前设置保存',true);return}
+      await api.profile('save',name);
+      await refresh(name);
+      if(nameField.value.trim()===name)nameField.value='';
+      message('方案已保存');
+    }
     catch(e){message('保存失败，请检查名称是否重复',true)}
+    finally{store.disabled=false}
   };
-  $('#loadProfile').onclick=async()=>{
+  load.onclick=async()=>{
     if(saving||Object.keys(pending).length){message('请等待当前设置保存');return}
+    applyingProfile=true;revision++;$('#controls').inert=true;
     try{values=await api.profile('apply',list.value);syncControls();draw();message('已应用方案')}
     catch(e){message('无法读取方案',true)}
+    finally{applyingProfile=false;revision++;$('#controls').inert=false}
   };
-  await refresh();
+  try{await refresh()}catch(e){if(list.isConnected)message('无法读取方案列表',true)}
 }
 function syncControls(){
   document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('selected',values.music_mode===b.dataset.mode);b.setAttribute('aria-pressed',values.music_mode===b.dataset.mode)});
@@ -278,9 +299,7 @@ async function readFrames(){
 function bindWindow(){
   async function act(action){
     if(action==='close'){
-      const deadline=Date.now()+2000;
-      while((saving||Object.keys(pending).length)&&Date.now()<deadline)await new Promise(r=>setTimeout(r,25));
-      if(saving||Object.keys(pending).length){message('请等设置保存后再关闭',true);return}
+      if(!await waitForSave()){message('请等设置保存后再关闭',true);return}
     }
     await api.window_action(action);
   }
@@ -305,7 +324,20 @@ async function init(){
     $('#service').onclick=async()=>{try{await api.start_renderer();setTimeout(async()=>setRunning(await api.running()),1200)}catch(e){message('未能启动灯控程序',true)}};
     $('#reset').onclick=()=>$('#confirm').showModal();$('#cancel').onclick=()=>$('#confirm').close();
     $('#applyReset').onclick=()=>{update({...defaults});$('#confirm').close()};
-    setInterval(async()=>{try{if(saving||Object.keys(pending).length||document.activeElement?.matches('input:focus,.ramp-mark:focus'))return;const previous=JSON.stringify(values);const state=await api.state();setRunning(state.running);if(!saving&&previous===JSON.stringify(values)&&previous!==JSON.stringify(state.values)){values=state.values;syncControls();draw()}}catch(e){message('面板连接已中断',true)}},3500);
+    let refreshing=false;
+    setInterval(async()=>{
+      if(refreshing)return;
+      refreshing=true;
+      const before=revision, busy=applyingProfile||saving||Object.keys(pending).length;
+      try{
+        const state=await api.state();
+        setRunning(state.running);
+        if(busy||before!==revision||applyingProfile||saving||Object.keys(pending).length)return;
+        if(document.querySelector('#stopHex:focus,#stopPos:focus,input:active,.ramp-mark:active'))return;
+        if(JSON.stringify(values)!==JSON.stringify(state.values)){values=state.values;syncControls();draw()}
+      }catch(e){message('面板连接已中断',true)}
+      finally{refreshing=false}
+    },3500);
   }catch(e){message('无法载入设置，请重新打开面板',true)}
 }
 window.addEventListener('pywebviewready',init,{once:true});

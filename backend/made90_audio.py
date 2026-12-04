@@ -1,5 +1,6 @@
 """Detect musical attacks on the Windows default playback device."""
 from collections import deque
+from contextlib import suppress
 import time
 
 import numpy as np
@@ -81,9 +82,11 @@ class Playback:
 
     def close(self):
         if self.stream:
-            self.stream.close()
+            with suppress(OSError, ValueError):
+                self.stream.close()
         if self.audio:
-            self.audio.terminate()
+            with suppress(OSError, ValueError):
+                self.audio.terminate()
         self.stream = self.audio = self.device = None
         self.blocks.clear()
         self.latest = self.level = 0.
@@ -111,7 +114,7 @@ class Playback:
                 device = AudioUtilities.GetDeviceEnumerator().GetDefaultAudioEndpoint(0, 1).GetId()
                 if device != self.device or not self.stream or not self.stream.is_active():
                     self._connect(device)
-            except (OSError, ValueError, COMError):
+            except (OSError, ValueError, LookupError, COMError):
                 self.close()
         hits = []
         for _ in range(len(self.blocks)):

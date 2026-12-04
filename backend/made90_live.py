@@ -153,23 +153,6 @@ class Effect:
         radius = self.span * self.extent
         color_width = max(12., radius-self.core_radius)
         for i,d in enumerate(self.center):
-            fill = max(0., min(1., (radius+12.-d)/23.))
-            position = min(2., 2.*d/max(19., radius))
-            if position < 1.:
-                accent = low + position*(mid-low)
-            else:
-                accent = mid + (position-1.)*(high-mid)
-            music = min(1., self.energy * fill * (.58 + .42 * max(0., 1.-abs(d-radius)/25.))
-                        * (1. + .85*accent))
-            for t,v,limit in self.beats:
-                age = max(0., now-t)*self.music_speed
-                delta = abs(d - (120 + 155*v)*age)/(16 + 12*v)
-                if delta < 1 and d < limit+10.:
-                    edge = min(1., (limit+10.-d)/12.)
-                    music = max(music, (1-delta)**1.5 * v * (1-age/.95) * tail * edge)
-            music *= self.style.brightness * max(0., min(1., (self.span+10.-d)/10.))
-            if self.span == 0:
-                music = 0.
             heat = 0.
             for distances, inverse_radius, intensity in spots:
                 u = distances[i] * inverse_radius
@@ -185,6 +168,23 @@ class Effect:
                 music=amp*self.style.brightness*(extent if self.ambient[i] else fill) if self.span else 0.
                 edge_mix=1.-amp
             else:
+                fill = max(0., min(1., (radius+12.-d)/23.))
+                position = min(2., 2.*d/max(19., radius))
+                if position < 1.:
+                    accent = low + position*(mid-low)
+                else:
+                    accent = mid + (position-1.)*(high-mid)
+                music = min(1., self.energy * fill * (.58 + .42 * max(0., 1.-abs(d-radius)/25.))
+                            * (1. + .85*accent))
+                for t,v,limit in self.beats:
+                    age = max(0., now-t)*self.music_speed
+                    delta = abs(d - (120 + 155*v)*age)/(16 + 12*v)
+                    if delta < 1 and d < limit+10.:
+                        edge = min(1., (limit+10.-d)/12.)
+                        music = max(music, (1-delta)**1.5 * v * (1-age/.95) * tail * edge)
+                music *= self.style.brightness * max(0., min(1., (self.span+10.-d)/10.))
+                if self.span == 0:
+                    music = 0.
                 edge_mix = min(1., max(0., d-self.core_radius)/color_width)
             hot = ((1., .12+.8*heat**1.6, .04+.42*heat**4) if self.warm_touch
                    else self.palette[round(255*heat)])

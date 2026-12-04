@@ -11,9 +11,16 @@ $name="MADE90-Lighting-Studio-v$version-Windows-x64.zip"
 $asset=@($latest.assets | Where-Object name -eq $name)
 if ($asset.Count -ne 1 -or $asset[0].digest -notmatch '^sha256:([0-9a-fA-F]{64})$') {throw 'Missing release archive or GitHub asset digest'}
 $digest=$Matches[1]
-$stage=New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('MADE90-update-'+[guid]::NewGuid().ToString('N')))
-$zip=Join-Path $stage.FullName $name
-Invoke-WebRequest -UseBasicParsing -Uri $asset[0].browser_download_url -OutFile $zip
-if ((Get-FileHash -LiteralPath $zip).Hash -ne $digest) {throw 'Download verification failed'}
-Expand-Archive -LiteralPath $zip -DestinationPath $stage.FullName
-& (Join-Path $stage.FullName 'Install.ps1')
+$tempRoot=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+$stage=New-Item -ItemType Directory -Path (Join-Path $tempRoot ('MADE90-update-'+[guid]::NewGuid().ToString('N')))
+try {
+    $zip=Join-Path $stage.FullName $name
+    Invoke-WebRequest -UseBasicParsing -Uri $asset[0].browser_download_url -OutFile $zip
+    if ((Get-FileHash -LiteralPath $zip).Hash -ne $digest) {throw 'Download verification failed'}
+    Expand-Archive -LiteralPath $zip -DestinationPath $stage.FullName
+    & (Join-Path $stage.FullName 'Install.ps1')
+} finally {
+    if ([IO.Path]::GetDirectoryName($stage.FullName) -eq $tempRoot -and $stage.Name -match '^MADE90-update-[a-f0-9]{32}$') {
+        Remove-Item -LiteralPath $stage.FullName -Recurse -Force
+    }
+}
