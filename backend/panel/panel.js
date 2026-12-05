@@ -383,11 +383,50 @@ function bindWindow(){
 function setRunning(on){
   $('#service').classList.toggle('online',on);$('#service').disabled=on;$('#serviceText').textContent=on?'灯控运行中':'灯控已停止 · 点击启动';
 }
+function bindStartup(){
+  const toggle=$('#startupToggle'),settings=$('#startupSettings');
+  const labels={on:'已开启',off:'已关闭',blocked:'Windows 已禁用',repair:'启动项需要修复',unavailable:'未找到灯控程序',error:'读取失败'};
+  let status='off',revision=0,writing=false,reading=false;
+  function display(value){
+    status=value;
+    toggle.setAttribute('aria-checked',String(value==='on'));
+    toggle.disabled=writing||['unavailable','blocked','error'].includes(value);
+    $('#startupText').textContent=labels[value];
+    settings.hidden=value!=='blocked';
+  }
+  async function refresh(){
+    if(writing||reading||document.hidden)return;
+    const version=revision;
+    reading=true;
+    try{
+      const current=await api.startup();
+      if(version===revision)display(current);
+    }catch(e){if(version===revision)display('error')}
+    finally{reading=false}
+  }
+  toggle.onclick=async()=>{
+    const enable=status!=='on';
+    writing=true;revision++;toggle.disabled=true;
+    try{
+      const current=await api.set_startup(enable);
+      writing=false;display(current);
+      if(current==='blocked')message('请在 Windows 启动设置中启用 MADE90');
+    }catch(e){
+      writing=false;message('更改自启动失败，请检查启动文件夹权限',true);
+      display('error');await refresh();
+    }
+  };
+  settings.onclick=()=>api.open_startup_settings().catch(()=>message('请打开 Windows 设置 → 应用 → 启动',true));
+  window.addEventListener('focus',refresh);
+  document.addEventListener('visibilitychange',refresh);
+  setInterval(refresh,8000);
+  refresh();
+}
 async function init(){
   api=window.pywebview.api;
   try{
     const state=await api.state();({values,defaults,limits}=state);
-    setRunning(state.running);buildBoard();render();switchMode(true);bindWindow();readFrames();message('已读取设置');
+    setRunning(state.running);buildBoard();render();switchMode(true);bindWindow();bindStartup();readFrames();message('已读取设置');
     document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>{if(current===b.dataset.page)return;current=b.dataset.page;render();if(!live)switchMode(false);$('main').scrollTop=0});
     $('#live').onclick=()=>switchMode(true);$('#demo').onclick=()=>switchMode(false);
     $('#sample').onclick=()=>{if(current==='mouse'){mousePreview(true);return}showSwatch=false;beatTime=performance.now();animate()};

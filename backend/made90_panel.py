@@ -1,6 +1,7 @@
 """Windows desktop settings for the MADE90 light renderer."""
 import ctypes
 import base64
+import os
 from ctypes import wintypes
 from pathlib import Path
 import subprocess
@@ -9,6 +10,7 @@ from made90_ipc import FrameBus
 
 import webview
 from made90_effect import Effect, read_geometry
+from made90_startup import startup_status
 from made90_settings import DEFAULTS, LIMITS, profiles, read_settings, restore_snapshot, save_settings
 
 
@@ -43,6 +45,17 @@ class Panel:
 
     def state(self):
         return dict(values=read_settings(), defaults=DEFAULTS, limits=LIMITS, running=self.running())
+
+    def startup(self):
+        return startup_status()
+
+    def set_startup(self, enabled):
+        if type(enabled) is not bool:
+            raise ValueError('启动开关必须为布尔值')
+        return startup_status(enabled)
+
+    def open_startup_settings(self):
+        os.startfile('ms-settings:startupapps')
 
     def save(self, changes):
         save_settings(changes)

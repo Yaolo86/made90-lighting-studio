@@ -10,6 +10,8 @@ Windows 桌面灯控。按键热区和系统播放声音的中心扩散可以叠
 
 **长期使用与登录自启**　双击压缩包中的 **Install-or-Update.cmd**。它会安装到当前用户的本地 Programs 目录，将面板及「Check for updates」加入开始菜单，并在 Windows 登录时自动启动后台灯控。无需管理员权限。便携模式本身不会注册自启动。可在 Windows「启动应用」里关闭；也可执行安装脚本时加 -NoStartup 移除本软件的启动快捷方式。
 
+**自启动开关**　在面板左下角的「开机自启动」查看当前状态，点击即可开启或关闭。开启后 Windows 登录时在后台运行灯控。关闭后当前灯效继续工作。开关独立于灯效方案，升级时沿用。如果 Windows 在「启动应用」中禁用了此项，可点旁边的系统设置入口恢复。便携版手动开启时，请保留解压后的程序目录。
+
 **后续补丁**　在开始菜单的 MADE90 Lighting Studio 文件夹运行 **Check for updates**，或解压新版后再运行 Install-or-Update.cmd。更新器从此仓库的最新正式 Release 取包、核对 GitHub 的 SHA-256 摘要，再切换到新版。当前为整包升级。灯效设置与个人方案独立保存在本地应用数据目录，升级时沿用。当前发布未经代码签名。
 
 ![MADE90 灯效工作台，实时键位预览与渐变编辑器](https://raw.githubusercontent.com/Yaolo86/made90-lighting-studio/v1.0.0/docs/panel.png)

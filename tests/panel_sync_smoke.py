@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'backend'))
 import made90_settings as settings
+import made90_startup as startup
 from made90_panel import Panel, page, webview
 
 
@@ -28,6 +29,11 @@ def run():
         js = window.evaluate_js
         try:
             wait_until(lambda: js("!!document.querySelector('#storeProfile')"))
+            wait_until(lambda: js("document.querySelector('#startupText').textContent")=='已关闭')
+            js("document.querySelector('#startupToggle').click()")
+            wait_until(lambda: js("document.querySelector('#startupToggle').getAttribute('aria-checked')")=='true')
+            js("document.querySelector('#startupToggle').click()")
+            wait_until(lambda: js("document.querySelector('#startupText').textContent")=='已关闭')
             # The AI writes a new value while the panel still has the old one.
             settings.save_settings({'ambient_brightness': 37})
             js("document.querySelector('#profileName').value='Smoke';document.querySelector('#storeProfile').click()")
@@ -63,4 +69,8 @@ def run():
 
 if __name__ == '__main__':
     with TemporaryDirectory() as temp, patch.object(settings, 'SETTINGS_FILE', Path(temp) / 'settings.json'):
-        run()
+        def isolated_startup(enabled=None):
+            with startup.shortcut_shell() as shell:
+                return startup.startup_entry(shell,Path(temp),Path(sys.executable),enabled)
+        with patch('made90_panel.startup_status',isolated_startup), patch.object(startup,'windows_allows_startup',return_value=True):
+            run()
