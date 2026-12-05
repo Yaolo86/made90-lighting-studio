@@ -64,9 +64,6 @@ class MusicStyle:
         return cls(config if isinstance(config, dict) else {})
 
 
-MOUSE_TRAVEL_SECONDS = 1.28
-
-
 class Effect:
     def __init__(self, lamps, style=None):
         keys = [l for l in lamps if l['lamp_purposes'] == 1]
@@ -81,11 +78,14 @@ class Effect:
         self.from_key = {l['input_Binding']:distances(l['x'], l['y']) for l in keys if l['input_Binding']}
         self.ambient = [l['lamp_purposes']!=1 for l in lamps]
         xmin,xmax=min(l['x'] for l in keys),max(l['x'] for l in keys)
-        self.mouse_columns = {}
-        for lamp in keys:
-            distance = (xmax - lamp['x']) / (xmax - xmin)
-            self.mouse_columns.setdefault(distance, []).append(lamp['lamp_id'])
         ymin,ymax=min(l['y'] for l in keys),max(l['y'] for l in keys)
+        # Broaden the fingertip footprint toward the typing area. The hotspot
+        # stays on keypad + as the whole spot blooms and fades.
+        anchor = next((l for l in keys if l['input_Binding'] == 87), None)
+        mouse_x, mouse_y = (anchor['x'], anchor['y']) if anchor else (xmax, center[1])
+        self.mouse_distances = [
+            math.hypot((l['x']-mouse_x)/3800., (l['y']-mouse_y)/1100.)
+            if l['lamp_purposes'] == 1 else math.inf for l in lamps]
         self.spectrum_map = [(min(2.,max(0.,2*(l['x']-xmin)/(xmax-xmin))),
                               (ymax-l['y'])/(ymax-ymin)) for l in lamps]
         self.band_energy = [0.,0.,0.]
@@ -119,22 +119,7 @@ class Effect:
 
     def click(self, button, now):
         if self.mouse_enabled and button in ('left', 'right'):
-            self.clicks = self.clicks[-15:] + [now]
-
-    def mouse_heat(self, now):
-        fade = .46 * self.touch_range
-        ages = [(now-t)*self.touch_speed for t in self.clicks]
-        levels = {}
-        for distance, lamps in self.mouse_columns.items():
-            strength = 0.
-            for age in ages:
-                local = age - MOUSE_TRAVEL_SECONDS*distance
-                if 0 <= local < fade:
-                    attack = 1. if distance == 0 else min(1., local / min(.08, fade/3))
-                    strength += attack * (1.-local/fade)**1.4
-            if strength:
-                levels.update(dict.fromkeys(lamps, min(1., strength) * (1.-.76*distance)))
-        return levels
+            self.clicks = self.clicks[-15:] + [(now, self.mouse_distances)]
 
     def frame(self, now, level, hits=(), detail=(0., 0., 0.), spectrum=(0., 0., 0.)):
         dt = .035 if self.previous_time is None else max(0., now - self.previous_time)
@@ -158,7 +143,7 @@ class Effect:
         # Remember each attack's maximum reach, including for short drum hits.
         self.beats.extend((t, v, self.span * extent_target) for t, v in hits)
         self.touch = [(t, d) for t,d in self.touch if (now-t)*self.touch_speed < .95]
-        self.clicks = [t for t in self.clicks if (now-t)*self.touch_speed < MOUSE_TRAVEL_SECONDS + .46*self.touch_range]
+        self.clicks = [(t, d) for t,d in self.clicks if (now-t)*self.touch_speed < .95]
         self.beats = [beat for beat in self.beats if (now-beat[0])*self.music_speed < .95]
         tail = max(0., 1 - max(0., now-self.last_sound-.08)/.35)
         if not tail:
@@ -177,15 +162,14 @@ class Effect:
         result = []
         # Each spot has a filled core and a soft edge. Nearby taps add their heat.
         spots = []
-        for t, distances in self.touch:
+        for t, distances in self.touch + self.clicks:
             age = max(0., now-t)*self.touch_speed
             radius = (46. + 57. * -math.expm1(-age/.105)) * self.touch_range
             spots.append((distances, 1./radius, (1.-age/.95)**1.2))
         radius = self.span * self.extent
         color_width = max(12., radius-self.core_radius)
-        mouse_levels = self.mouse_heat(now) if self.clicks else {}
         for i,d in enumerate(self.center):
-            heat = mouse_levels.get(i, 0.)
+            heat = 0.
             for distances, inverse_radius, intensity in spots:
                 u = distances[i] * inverse_radius
                 if u < 1.:

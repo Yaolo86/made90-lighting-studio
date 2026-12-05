@@ -40,7 +40,7 @@ class MouseLightingTests(unittest.TestCase):
         self.assertEqual(clicks, ['left', 'right', 'left', 'right'])
         self.assertEqual(keys, [10, 10])
 
-    def test_click_sweeps_left_across_keys_and_layers_with_other_inputs(self):
+    def test_mouse_heat_stays_anchored_and_layers_with_other_inputs(self):
         _, lamps = read_geometry()
         effect = Effect(lamps)
         ids = {l['input_Binding']: l['lamp_id'] for l in lamps if l['lamp_purposes'] == 1}
@@ -49,20 +49,18 @@ class MouseLightingTests(unittest.TestCase):
             effect.configure(dict(DEFAULTS, mouse_clicks=True))
             effect.click(button, 0)
             frame = effect.frame(0, 0)
-            self.assertEqual({i for i,c in enumerate(frame) if any(c)}, {ids[u] for u in (86,87,88)})
-            onsets = {}
-            peaks = {}
-            for tick in range(180):
+            self.assertTrue(all(any(frame[ids[u]]) for u in (87, 94, 92, 82)))
+            fingertip = Effect(lamps)
+            fingertip.press(87, 0)
+            for tick in range(101):
                 frame = effect.frame(tick/100, 0)
-                for i, color in enumerate(frame):
-                    if any(color):
-                        self.assertIn(i, key_ids)
-                        onsets.setdefault(i, tick)
-                        peaks[i] = max(peaks.get(i, 0), sum(color))
-            self.assertEqual(onsets.keys(), key_ids)
-            for right, left in ((87,92),(92,82),(82,13),(13,4),(4,41)):
-                self.assertGreater(onsets[ids[left]], onsets[ids[right]])
-                self.assertGreater(peaks[ids[right]], peaks[ids[left]])
+                self.assertEqual(frame[ids[87]], fingertip.frame(tick/100, 0)[ids[87]])
+                self.assertEqual(sum(frame[ids[87]]), max(map(sum, frame)))
+                self.assertTrue(all(i in key_ids for i,c in enumerate(frame) if any(c)))
+                if tick == 25:
+                    row = [sum(frame[ids[u]]) for u in (87, 94, 92, 13, 4)]
+                    self.assertTrue(all(a > b for a,b in zip(row, row[1:])))
+                    self.assertGreater(row[-1], 0)
             self.assertFalse(any(map(any, effect.frame(2, 0))))
         effect.click('left', 3)
         effect.press(4, 3)
