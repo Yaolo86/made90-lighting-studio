@@ -1,5 +1,6 @@
 """Windows desktop settings for the MADE90 light renderer."""
 import ctypes
+import base64
 from ctypes import wintypes
 from pathlib import Path
 import subprocess
@@ -7,7 +8,8 @@ import sys
 from made90_ipc import FrameBus
 
 import webview
-from made90_settings import DEFAULTS, LIMITS, profiles, read_settings, save_settings
+from made90_effect import Effect, read_geometry
+from made90_settings import DEFAULTS, LIMITS, profiles, read_settings, restore_snapshot, save_settings
 
 
 TITLE = 'MADE90 灯效面板'
@@ -51,6 +53,21 @@ class Panel:
 
     def frame(self, after=''):
         return self._frames.read(after)
+
+    def preview_mouse(self, settings):
+        config = restore_snapshot(settings)
+        config['mouse_clicks'] = True
+        _, lamps = read_geometry()
+        effect = Effect(lamps)
+        effect.configure(config)
+        effect.click('left' if config['mouse_buttons']=='both' else config['mouse_buttons'], 0.)
+        frames = []
+        for tick in range(56):  # Covers the slowest envelope at 28 fps.
+            colors = effect.frame(tick/28, 0.)
+            frames.append(base64.b64encode(b''.join(map(bytes,colors))).decode('ascii'))
+            if not effect.clicks:
+                break
+        return frames
 
     def window_action(self, action):
         win = webview.windows[0]

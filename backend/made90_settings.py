@@ -11,9 +11,19 @@ SETTINGS_FILE = Path(os.environ['LOCALAPPDATA']) / 'MADE90-Lighting' / 'settings
 DEFAULTS = dict(core='#EAF6FF', edge='#1C59D4', brightness=100, touch_speed=100, music_speed=100,
                 touch_range=100, mouse_range=100, music_range=92, music_sensitivity=80, warm_touch=False,
                 ambient_brightness=68, music_mode='radial', mouse_clicks=False,
+                mouse_speed=100, mouse_brightness=100, touch_brightness=100, music_brightness=100,
+                mouse_shape='linear', mouse_side='right', mouse_strip=True, mouse_buttons='both',
+                mouse_color_mode='follow', mouse_core='#EAF6FF', mouse_edge='#1C59D4',
                 gradient_stops=[[0,'#EAF6FF'],[100,'#1C59D4']])
 LIMITS = dict(brightness=(0, 100), ambient_brightness=(0,100), touch_speed=(50, 200), music_speed=(50, 200),
               touch_range=(20, 180), mouse_range=(20, 180), music_range=(0, 100), music_sensitivity=(0, 100))
+LIMITS.update(mouse_speed=(50,200), mouse_brightness=(0,100), touch_brightness=(0,100),
+              music_brightness=(0,100))
+CHOICES = dict(music_mode=('radial','spectrum'), mouse_shape=('linear','spot'),
+               mouse_side=('right','left'), mouse_buttons=('both','left','right'),
+               mouse_color_mode=('follow','custom'))
+COLORS = ('core','edge','mouse_core','mouse_edge')
+SWITCHES = ('warm_touch','mouse_clicks','mouse_strip')
 
 
 def color(v):
@@ -24,12 +34,12 @@ def valid(key,v):
     if key in LIMITS:
         lo,hi=LIMITS[key]
         return type(v) is int and lo<=v<=hi
-    if key in ('core','edge'):
+    if key in COLORS:
         return color(v)
-    if key in ('warm_touch','mouse_clicks'):
+    if key in SWITCHES:
         return isinstance(v,bool)
-    if key=='music_mode':
-        return v in ('radial','spectrum')
+    if key in CHOICES:
+        return v in CHOICES[key]
     if key=='gradient_stops' and isinstance(v,list) and 2<=len(v)<=8:
         prev=-1
         for stop in v:
@@ -54,17 +64,24 @@ def merge(values, patch):
     return values
 
 
-def read_settings():
+def restore_snapshot(saved):
     values=deepcopy(DEFAULTS)
+    if not isinstance(saved,dict):
+        return values
+    saved=dict(saved)
+    if 'mouse_range' not in saved and valid('touch_range',saved.get('touch_range')):
+        saved['mouse_range'] = saved['touch_range']
+    if 'mouse_speed' not in saved and valid('touch_speed',saved.get('touch_speed')):
+        saved['mouse_speed'] = saved['touch_speed']
+    return merge(values,{k:v for k,v in saved.items() if valid(k,v)})
+
+
+def read_settings():
     try:
         saved=json.loads(SETTINGS_FILE.read_text(encoding='utf-8'))
     except (ValueError,OSError):
-        return values
-    if not isinstance(saved,dict):
-        return values
-    if 'mouse_range' not in saved and valid('touch_range',saved.get('touch_range')):
-        saved['mouse_range'] = saved['touch_range']
-    return merge(values,{k:v for k,v in saved.items() if valid(k,v)})
+        saved={}
+    return restore_snapshot(saved)
 
 
 def save_settings(changes):
@@ -120,7 +137,9 @@ def profiles(action='list', name=''):
             elif name not in data:
                 raise ValueError('未找到这个方案')
             elif action=='apply':
-                return save_settings(data[name])
+                if not isinstance(data[name],dict) or not all(valid(k,v) for k,v in data[name].items()):
+                    raise ValueError('方案中的设置无效')
+                return save_settings(restore_snapshot(data[name]))
             elif action=='delete':
                 del data[name]
             else:

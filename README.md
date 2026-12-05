@@ -19,9 +19,17 @@ Windows 桌面灯控。按键热区和系统播放声音的中心扩散可以叠
 1. 默认「实时同步」显示真实键盘已应答的键区与顶部灯带。在「效果试播」中点击键帽或模拟节拍，可以在屏幕上试色。
 2. 在「灯光与配色」点击色带添加色标，拖动调位置、双击换色，也可以输入 HEX。选中色标后左右键移动 1%，Shift 加方向键移动 10%，Delete 删除。支持 2–8 个色标。顶部灯带有独立亮度，可以调暗或关闭。
 3. 在「指尖热区」调速度、范围，或选择经典暖黄到橙红的配色。按哪颗键就从哪颗晕开。
-   开启「鼠标点击联动」，点击左键或右键，右侧键区会亮起一块矩形渐变。同列上下同亮，从右往左线性变淡，顶部灯带同步。「鼠标热区范围」控制渐变宽度。它沿用指尖配色和速度，可与打字和音乐叠加。AI 可用 `made90ctl set -` 传入 `{"mouse_clicks":true,"mouse_range":45}`。
+   指尖、鼠标和音乐各有独立亮度，三种效果可以叠加。
 4. 「音乐律动」默认中心扩散，轻声聚在中心、强音向外铺开。选「三频分区」后，左、中、右分别响应低、中、高频。播放设备使用 Windows 默认输出。两种音乐模式都可以同时显示按键热区。
 5. 在「我的方案」输入名称并保存，可一键切回整套配色和参数。关闭面板后灯光继续运行。使用 Stop.cmd 或运行 MADE90-Lighting.exe --stop 交还控制。
+
+### 鼠标联动
+
+![鼠标联动设置页与右侧矩形渐变试播](https://raw.githubusercontent.com/Yaolo86/made90-lighting-studio/v1.2.0/docs/mouse-settings.png)
+
+在侧栏打开 **鼠标联动**。默认使用键盘右侧的矩形渐变，同一列上下同亮。也可以选择圆形热区、把亮心换到左侧、指定只响应鼠标左键或右键。顶部灯带有单独的鼠标联动开关。
+
+在同一页调节范围、消退速度和亮度。选择「独立配色」可分别设置亮心与外缘颜色。使用「效果试播 → 模拟点击」可在未连接键盘时查看效果；切回「实时同步」即可看键盘已确认的画面。旧版配置会自动沿用原先的范围和速度。
 
 ## 构建和测试
 
@@ -41,10 +49,21 @@ made90ctl.exe 可单独从 PowerShell、Python 或具有命令行工具的 AI �
 | frame | 最新确认帧，在线时带有 Base64 编码的 RGB24 数据 |
 | layout | 灯位数组，包括 id、zone、usage、x_mm 和 y_mm |
 
+### 可调参数
+
+| 新增设置 | 可用值 |
+| --- | --- |
+| `mouse_shape`、`mouse_side` | 形状为 `linear` 或 `spot`，起亮侧为 `right` 或 `left` |
+| `mouse_buttons`、`mouse_strip` | 按键为 `both`、`left` 或 `right`，鼠标联动灯带为布尔值 |
+| `mouse_speed`、`mouse_range` | 速度 50–200，范围 20–180，100 为基准 |
+| `mouse_color_mode`、`mouse_core`、`mouse_edge` | `follow` 跟随指尖配色；`custom` 使用两个 `#RRGGBB` 色值 |
+| `mouse_brightness`、`touch_brightness`、`music_brightness` | 各层独立亮度 0–100 |
+
 PowerShell 示例
 
 ~~~powershell
 .\made90ctl.exe get
+'{"mouse_clicks":true,"mouse_shape":"linear","mouse_side":"right","mouse_range":45,"mouse_speed":80,"mouse_strip":true}' | .\made90ctl.exe set -
 '{"music_sensitivity":72,"touch_range":110}' | .\made90ctl.exe set -
 '{"gradient_stops":[[0,"#EAF6FF"],[38,"#6EAEFF"],[100,"#1C59D4"]]}' | .\made90ctl.exe set -
 .\made90ctl.exe status

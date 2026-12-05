@@ -11,6 +11,29 @@ from made90_settings import DEFAULTS
 
 
 class MouseLightingTests(unittest.TestCase):
+    def test_custom_mouse_controls_are_independent(self):
+        _, lamps = read_geometry()
+        keys = {l['input_Binding']:l['lamp_id'] for l in lamps if l['lamp_purposes']==1}
+        effect = Effect(lamps)
+        options = dict(DEFAULTS, mouse_clicks=True, mouse_shape='spot', mouse_side='left',
+                       mouse_color_mode='custom', mouse_core='#00FF00', mouse_edge='#00FF00',
+                       mouse_buttons='right', mouse_brightness=50, mouse_strip=False,
+                       mouse_speed=200, music_brightness=0)
+        effect.configure(options)
+        effect.click('left', 0)
+        self.assertFalse(any(map(any, effect.frame(0,.2))))
+        effect.click('right', 0)
+        frame = effect.frame(0, .2)
+        self.assertGreater(frame[keys[57]][1], frame[keys[41]][1])
+        self.assertFalse(any(frame[keys[87]]))
+        self.assertTrue(all(r==b==0 and g<=128 for r,g,b in frame))
+        self.assertFalse(any(any(frame[l['lamp_id']]) for l in lamps if l['lamp_purposes']!=1))
+        effect.press(10, 0)
+        self.assertTrue(any(effect.frame(.5,.2)[keys[10]]))
+        self.assertFalse(effect.clicks)
+        effect.configure(dict(options, touch_brightness=0))
+        self.assertFalse(any(map(any, effect.frame(.51,.2))))
+
     def test_raw_buttons_and_keyboard_share_receiver(self):
         receiver = inputs.Keyboard.__new__(inputs.Keyboard)
         receiver.packet = inputs.Packet()

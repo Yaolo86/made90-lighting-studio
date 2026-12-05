@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 from made90_ipc import FrameBus
-from made90_settings import DEFAULTS, LIMITS, profiles, read_settings, save_settings
+from made90_settings import CHOICES, COLORS, DEFAULTS, LIMITS, SWITCHES, profiles, read_settings, save_settings
 
 
 def schema():
@@ -12,10 +12,11 @@ def schema():
     stop={'type':'array','prefixItems':[{'type':'integer','minimum':0,'maximum':100},rgb],
           'minItems':2,'maxItems':2}
     props={k:{'type':'integer','minimum':lo,'maximum':hi} for k,(lo,hi) in LIMITS.items()}
-    props.update(core=rgb,edge=rgb,music_mode={'enum':['radial','spectrum']},warm_touch={'type':'boolean'},
-                 mouse_clicks={'type':'boolean'},
-                 gradient_stops={'type':'array','minItems':2,'maxItems':8,'items':stop,
-                                 'description':'Center to edge. Positions must be strictly increasing.'})
+    props.update({k:rgb for k in COLORS})
+    props.update({k:{'enum':list(options)} for k,options in CHOICES.items()})
+    props.update({k:{'type':'boolean'} for k in SWITCHES})
+    props['gradient_stops']={'type':'array','minItems':2,'maxItems':8,'items':stop,
+                             'description':'Center to edge. Positions must be strictly increasing.'}
     return {'$schema':'https://json-schema.org/draft/2020-12/schema','title':'MADE90 settings patch v1',
             'type':'object','additionalProperties':False,'properties':props,'default':DEFAULTS}
 

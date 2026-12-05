@@ -4,9 +4,14 @@ const $ = selector => document.querySelector(selector);
 const pages = {
   general: ['灯光与配色','调整键盘背光和顶部灯带的亮度与渐变色。'],
   touch: ['指尖热区','从按下的位置晕开，让连续敲击叠加局部热度。'],
+  mouse: ['鼠标联动','设置点击时的亮起位置、渐变形状和消退速度。'],
   music: ['音乐律动','跟随系统播放的声音，从键盘中心向外扩散。']
 };
 const sliders = {
+  mouse_speed: ['消退速度','控制鼠标灯效晕开和消退的快慢'],
+  mouse_brightness: ['鼠标亮度','单独调整鼠标点击产生的亮度'],
+  touch_brightness: ['指尖亮度','单独调整打字时的亮度'],
+  music_brightness: ['音乐亮度','单独调整音乐层的亮度'],
   mouse_range: ['鼠标热区范围','控制鼠标点击时，键区和顶部灯带的光晕大小'],
   ambient_brightness: ['顶部灯带亮度','相对于键盘背光，0% 单独熄灭灯带'],
   brightness: ['整体亮度','键区和顶部灯带一起调节'],
@@ -128,6 +133,24 @@ function syncRamp(){
 function choice(warm,title,sub){
   return '<button class="choice" data-warm="'+warm+'"><span class="orb '+(warm?'warm':'')+'"></span><span><b>'+title+'</b><small>'+sub+'</small></span><span class="check">'+icon('E930')+'</span></button>';
 }
+function optionRow(key,label,options){
+  const buttons=Object.entries(options).map(([value,text])=>
+    '<button type="button" data-option="'+key+'" data-value="'+value+'">'+text+'</button>').join('');
+  return '<div class="row"><strong>'+label+'</strong><div class="seg" role="group" aria-label="'+label+'">'+buttons+'</div></div>';
+}
+function mouseControls(){
+  const trigger=heading('E962','blue','点击效果','设置触发按键和点亮的区域。')+
+    '<div class="row"><strong id="mouseLabel">鼠标点击联动</strong><button id="mouseClicks" class="quiet" role="switch" aria-labelledby="mouseLabel"></button></div>'+
+    optionRow('mouse_buttons','触发按键',{both:'左右键',left:'仅左键',right:'仅右键'})+
+    optionRow('mouse_shape','形状',{linear:'矩形渐变',spot:'圆形热区'})+
+    optionRow('mouse_side','起亮位置',{right:'键盘右侧',left:'键盘左侧'})+
+    optionRow('mouse_strip','鼠标联动顶部灯带',{true:'开启',false:'关闭'});
+  const appearance=heading('E790','violet','鼠标配色与手感','调整后可在键盘预览中试播一次点击。')+
+    optionRow('mouse_color_mode','鼠标配色',{follow:'跟随指尖',custom:'独立配色'})+
+    '<div class="row" id="mouseColors"><label>亮心 <input type="color" id="mouse_core"></label><label>外缘 <input type="color" id="mouse_edge"></label></div>'+
+    range('mouse_range')+range('mouse_speed')+range('mouse_brightness');
+  return [trigger,appearance];
+}
 function render(){
   showSwatch=true;
   $('#pageTitle').textContent=pages[current][0];$('#intro').textContent=pages[current][1];
@@ -135,13 +158,23 @@ function render(){
   let body;
   if(current==='general') body=heading('E790','blue','全局配色','设置中心到外缘的颜色过渡。')+rampHTML()+range('brightness')+range('ambient_brightness')+'<div class="row"><div><strong>我的方案</strong><p>保存当前配色和参数，一键切换</p></div><div class="profilebox"><input id="profileName" maxlength="48" placeholder="新方案名称"><button class="quiet" id="storeProfile">保存</button><select aria-label="已保存的方案" id="profileList"></select><button class="quiet" id="loadProfile">应用</button></div></div>';
   if(current==='touch') body=heading('E815','violet','指尖热区','选择按键颜色，再调整晕开的手感。')+'<div class="choices">'+choice(false,'跟随全局配色','使用中心色与外缘色')+choice(true,'经典暖色','暖黄中心 · 橙红外缘')+'</div>'+range('touch_speed')+range('touch_range');
-  if(current==='touch') body+='<div class="row"><div><strong id="mouseLabel">鼠标点击联动</strong><p>点击左键或右键，右侧键区和顶部灯带由右向左渐淡，同一列上下亮度一致。</p></div><button id="mouseClicks" class="quiet" role="switch" aria-labelledby="mouseLabel"></button></div>'+range('mouse_range');
+  if(current==='touch') body+=range('touch_brightness');
   if(current==='music') body=heading('E8D6','green','音乐效果','选择中心光波，或让低、中、高频分别点亮键盘左、中、右区。')+'<div class="choices"><button class="choice" data-mode="radial">中心扩散</button><button class="choice" data-mode="spectrum">三频分区</button></div>'+range('music_speed')+range('music_range')+range('music_sensitivity');
-  $('#controls').innerHTML='<section class="card">'+body+'</section>';
+  if(current==='music') body+=range('music_brightness');
+  const cards=current==='mouse'?mouseControls():[body];
+  $('#controls').innerHTML=cards.map(content=>'<section class="card">'+content+'</section>').join('');
+  $('#sample').textContent=current==='mouse'?'模拟点击':'模拟节拍';
   document.querySelectorAll('[data-range]').forEach(el=>el.oninput=()=>update({[el.id]:Number(el.value)}));
   document.querySelectorAll('[data-warm]').forEach(el=>el.onclick=()=>{update({warm_touch:el.dataset.warm==='true'});tap(exampleKey)});
   document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>update({music_mode:b.dataset.mode}));
-  if(current==='touch') $('#mouseClicks').onclick=()=>update({mouse_clicks:!values.mouse_clicks});
+  if(current==='mouse'){
+    $('#mouseClicks').onclick=()=>update({mouse_clicks:!values.mouse_clicks});
+    document.querySelectorAll('[data-option]').forEach(b=>b.onclick=()=>{
+      const {option,value}=b.dataset;
+      update({[option]:option==='mouse_strip'?value==='true':value});
+    });
+    for(const key of ['mouse_core','mouse_edge']) $('#'+key).oninput=e=>update({[key]:e.target.value.toUpperCase()});
+  }
   if(current==='general')bindProfiles();
   syncControls();draw();
 }
@@ -183,6 +216,9 @@ function syncControls(){
   if(mouseSwitch){
     mouseSwitch.setAttribute('aria-checked',String(values.mouse_clicks));
     mouseSwitch.textContent=values.mouse_clicks?'已开启':'已关闭';
+    document.querySelectorAll('[data-option]').forEach(b=>b.setAttribute('aria-pressed',String(values[b.dataset.option])===b.dataset.value));
+    $('#mouseColors').hidden=values.mouse_color_mode!=='custom';
+    for(const key of ['mouse_core','mouse_edge']) $('#'+key).value=values[key];
   }
   document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('selected',values.music_mode===b.dataset.mode);b.setAttribute('aria-pressed',values.music_mode===b.dataset.mode)});
 
@@ -221,10 +257,11 @@ function buildBoard(){
 function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))}
 function mix(a,b,t){return a.map((v,i)=>v+(b[i]-v)*t)}
 const clamp=v=>Math.min(1,Math.max(0,v));
-function tap(u){if(live)return;showSwatch=false;exampleKey=u;const key=keys.find(k=>k.u===u);pulses.push({x:key.x,y:key.y,t:performance.now()});pulses=pulses.slice(-12);animate()}
+function tap(u){if(live)return;if(current==='mouse'){mousePreview(true);return}showSwatch=false;exampleKey=u;const key=keys.find(k=>k.u===u);pulses.push({x:key.x,y:key.y,t:performance.now()});pulses=pulses.slice(-12);animate()}
 function animate(){if(!frameId)frameId=requestAnimationFrame(()=>{frameId=0;draw()})}
 function draw(){
   if(!values||live)return;
+  if(current==='mouse'){mousePreview(false);return}
   const now=performance.now(), speed=values.touch_speed/100, beatAge=(now-beatTime)/1000*values.music_speed/100;
   pulses=pulses.filter(p=>(now-p.t)*speed<950);
   const beat=beatAge>=0&&beatAge<1.1, dynamic=beat||pulses.length;
@@ -252,6 +289,8 @@ function draw(){
     }
     heat=clamp(heat);
     const hot=values.warm_touch?[255,255*(.12+.8*heat**1.6),255*(.04+.42*heat**4)]:paletteAt((1-heat)*100);
+    heat*=values.touch_brightness/100;
+    music*=values.music_brightness/100;
     const ambient=paletteAt(clamp(d/Math.max(12,sampleRadius))*100);
     const intensity=clamp(heat+music*(1-heat))*values.brightness/100;
     const hue=heat+music>0?mix(ambient,hot,heat/(heat+music*(1-heat))):edge;
@@ -267,6 +306,28 @@ function draw(){
 const lampMap=JSON.parse($('#lamps').textContent);
 const keyIds=lampMap.filter(l=>l.zone==='key').map(l=>l.id);
 const band=lampMap.filter(l=>l.zone==='ambient').sort((a,b)=>a.x_mm-b.x_mm);
+let mouseDemoTimer,mouseDemoId=0;
+function mousePreview(play){
+  clearTimeout(mouseDemoTimer);
+  const id=++mouseDemoId;
+  const active=()=>id===mouseDemoId&&!live&&current==='mouse';
+  mouseDemoTimer=setTimeout(async()=>{
+    if(!active())return;
+    try{
+      const frames=await api.preview_mouse({...values});
+      if(!active())return;
+      if(!play){paintFrame(frames[Math.floor(frames.length*.18)]);return}
+      const start=performance.now();
+      function step(){
+        if(!active())return;
+        const index=Math.min(frames.length-1,Math.floor((performance.now()-start)*28/1000));
+        paintFrame(frames[index]);
+        if(index<frames.length-1)mouseDemoTimer=setTimeout(step,1000/28);
+      }
+      step();
+    }catch(e){if(active())message('无法试播鼠标灯效',true)}
+  },play?0:100);
+}
 let live=true,lastSeq='',lastState='',lastRGB='';
 function paintFrame(encoded){
   const bytes=encoded?atob(encoded):'';
@@ -281,11 +342,12 @@ function paintFrame(encoded){
   $('#strip').style.background=bytes?'linear-gradient(90deg,'+band.map(l=>'rgb('+triplet(l.id).join(',')+') '+(100*(l.x_mm-band[0].x_mm)/(band[band.length-1].x_mm-band[0].x_mm)).toFixed(2)+'%').join(',')+')':'#20242b';
 }
 function switchMode(on){
+  mouseDemoId++;clearTimeout(mouseDemoTimer);
   live=on;lastSeq='';lastState='';lastRGB='';pulses=[];beatTime=-10000;
   $('#live').setAttribute('aria-pressed',on);$('#demo').setAttribute('aria-pressed',!on);$('#sample').hidden=on;
   keys.forEach(({b})=>b.disabled=on);
   if(on){paintFrame('');$('#frameStatus').textContent='等待键盘确认灯光帧'}
-  else {showSwatch=true;$('#frameStatus').textContent='点击键帽或模拟节拍，在面板中试播';draw()}
+  else {showSwatch=true;$('#frameStatus').textContent=current==='mouse'?'点击「模拟点击」试播鼠标灯效':'点击键帽或模拟节拍，在面板中试播';draw()}
 }
 async function readFrames(){
   if(live&&!document.hidden){
@@ -326,9 +388,9 @@ async function init(){
   try{
     const state=await api.state();({values,defaults,limits}=state);
     setRunning(state.running);buildBoard();render();switchMode(true);bindWindow();readFrames();message('已读取设置');
-    document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>{if(current===b.dataset.page)return;current=b.dataset.page;render();$('main').scrollTop=0});
+    document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>{if(current===b.dataset.page)return;current=b.dataset.page;render();if(!live)switchMode(false);$('main').scrollTop=0});
     $('#live').onclick=()=>switchMode(true);$('#demo').onclick=()=>switchMode(false);
-    $('#sample').onclick=()=>{showSwatch=false;beatTime=performance.now();animate()};
+    $('#sample').onclick=()=>{if(current==='mouse'){mousePreview(true);return}showSwatch=false;beatTime=performance.now();animate()};
     $('#service').onclick=async()=>{try{await api.start_renderer();setTimeout(async()=>setRunning(await api.running()),1200)}catch(e){message('未能启动灯控程序',true)}};
     $('#reset').onclick=()=>$('#confirm').showModal();$('#cancel').onclick=()=>$('#confirm').close();
     $('#applyReset').onclick=()=>{update({...defaults});$('#confirm').close()};

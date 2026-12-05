@@ -37,6 +37,20 @@ def run():
             js("document.querySelector('#ambient_brightness').focus()")
             settings.save_settings({'ambient_brightness': 31})
             wait_until(lambda: js("document.querySelector('#ambient_brightness').value") == '31')
+            js("document.querySelector('[data-page=mouse]').click();document.querySelector('#demo').click()")
+            js("document.querySelector('[data-option=mouse_side][data-value=left]').click();"
+               "document.querySelector('[data-option=mouse_color_mode][data-value=custom]').click()")
+            js("const e=document.querySelector('#mouse_speed'); e.value=150; e.dispatchEvent(new Event('input'))")
+            wait_until(lambda: settings.read_settings()['mouse_speed']==150)
+            assert settings.read_settings()['mouse_side']=='left'
+            assert js("document.querySelector('#mouseColors').hidden") is False
+            # The first key is Esc on the far left; the last is keypad Enter on the right.
+            wait_until(lambda: js("document.querySelector('.key').style.backgroundColor") not in
+                       ('', 'rgb(37, 42, 52)') and
+                       js("document.querySelector('.key:last-child').style.backgroundColor")=='rgb(37, 42, 52)')
+            js("document.querySelector('#sample').click()")
+            wait_until(lambda: js("document.querySelector('.key').style.backgroundColor")=='rgb(37, 42, 52)')
+            js("document.querySelector('#live').click()")
         except Exception:
             failures.append(traceback.format_exc())
         finally:

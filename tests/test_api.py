@@ -14,6 +14,11 @@ class ApiTests(unittest.TestCase):
         with TemporaryDirectory() as d, patch.object(settings,'SETTINGS_FILE',Path(d)/'settings.json'):
             settings.SETTINGS_FILE.write_text('{"core":"#FFFFFF","touch_speed":71}')
             orig=settings.read_settings()
+            self.assertEqual(orig['mouse_speed'],71)
+            from made90ctl import schema
+            self.assertEqual(set(schema()['properties']),set(orig))
+            with self.assertRaises(ValueError):
+                settings.save_settings({'mouse_shape':'invalid','mouse_speed':80})
             self.assertEqual(orig['gradient_stops'][0],[0,'#FFFFFF'])
             table=settings.gradient(orig)
             self.assertEqual(table[-1],(1,1,1))
@@ -38,3 +43,14 @@ class ApiTests(unittest.TestCase):
                 self.assertNotIn('rgb',b.read())
             finally:
                 a.close();b.close()
+
+    def test_legacy_profile_recovers_mouse_timing_and_full_appearance(self):
+        with TemporaryDirectory() as d, patch.object(settings,'SETTINGS_FILE',Path(d)/'settings.json'):
+            settings.SETTINGS_FILE.with_name('profiles.json').write_text(
+                '{"Legacy":{"touch_speed":80,"touch_range":95,"mouse_range":45,"mouse_clicks":true}}')
+            settings.save_settings({'mouse_shape':'spot','mouse_side':'left','mouse_speed':170,
+                                    'mouse_color_mode':'custom','mouse_brightness':10})
+            actual=settings.profiles('apply','Legacy')
+            for key,value in dict(mouse_shape='linear',mouse_side='right',mouse_speed=80,
+                                  mouse_color_mode='follow',mouse_brightness=100,mouse_range=45).items():
+                self.assertEqual(actual[key],value)
