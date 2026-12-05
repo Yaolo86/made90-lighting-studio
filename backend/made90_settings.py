@@ -8,13 +8,15 @@ from tempfile import NamedTemporaryFile
 from made90_ipc import Mutex
 
 SETTINGS_FILE = Path(os.environ['LOCALAPPDATA']) / 'MADE90-Lighting' / 'settings.json'
-DEFAULTS = dict(core='#EAF6FF', edge='#1C59D4', brightness=100, touch_speed=100, music_speed=100,
+DEFAULT_CORE = '#FFFFFF'
+DEFAULT_EDGE = '#002AFF'
+DEFAULTS = dict(core=DEFAULT_CORE, edge=DEFAULT_EDGE, brightness=100, touch_speed=100, music_speed=100,
                 touch_range=100, mouse_range=100, music_range=92, music_sensitivity=80, warm_touch=False,
                 ambient_brightness=68, music_mode='radial', mouse_clicks=False,
                 mouse_speed=100, mouse_brightness=100, touch_brightness=100, music_brightness=100,
                 mouse_shape='linear', mouse_side='right', mouse_strip=True, mouse_buttons='both',
-                mouse_color_mode='follow', mouse_core='#EAF6FF', mouse_edge='#1C59D4',
-                gradient_stops=[[0,'#EAF6FF'],[100,'#1C59D4']])
+                mouse_color_mode='follow', mouse_core=DEFAULT_CORE, mouse_edge=DEFAULT_EDGE,
+                gradient_stops=[[0,DEFAULT_CORE],[100,DEFAULT_EDGE]])
 LIMITS = dict(brightness=(0, 100), ambient_brightness=(0,100), touch_speed=(50, 200), music_speed=(50, 200),
               touch_range=(20, 180), mouse_range=(20, 180), music_range=(0, 100), music_sensitivity=(0, 100))
 LIMITS.update(mouse_speed=(50,200), mouse_brightness=(0,100), touch_brightness=(0,100),

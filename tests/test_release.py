@@ -34,7 +34,7 @@ class ReleaseTests(TestCase):
             brightest=max(range(97),key=lambda i:sum(frame[i]))
             self.assertAlmostEqual(effect.spectrum_map[brightest][0],zone,delta=.35)
             effect.press(10,.82)
-            self.assertEqual(effect.frame(.82,.18,spectrum=detector.spectrum)[55],(234,246,255))
+            self.assertEqual(effect.frame(.82,.18,spectrum=detector.spectrum)[55],(255,255,255))
             self.assertFalse(any(map(any,effect.frame(4,0))))
 
     def test_named_profile_roundtrip(self):

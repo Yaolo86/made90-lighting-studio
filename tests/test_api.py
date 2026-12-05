@@ -10,6 +10,13 @@ import base64
 import uuid
 
 class ApiTests(unittest.TestCase):
+    def test_public_palette_for_new_users_and_existing_custom_colors(self):
+        with TemporaryDirectory() as d, patch.object(settings,'SETTINGS_FILE',Path(d)/'settings.json'):
+            fresh=settings.read_settings()
+            self.assertEqual(fresh['gradient_stops'],[[0,'#FFFFFF'],[100,'#002AFF']])
+            self.assertEqual((fresh['mouse_core'],fresh['mouse_edge']),('#FFFFFF','#002AFF'))
+            settings.SETTINGS_FILE.write_text('{"core":"#AABBCC","edge":"#450066"}')
+            self.assertEqual(settings.read_settings()['gradient_stops'],[[0,'#AABBCC'],[100,'#450066']])
     def test_gradient_and_migration(self):
         with TemporaryDirectory() as d, patch.object(settings,'SETTINGS_FILE',Path(d)/'settings.json'):
             settings.SETTINGS_FILE.write_text('{"core":"#FFFFFF","touch_speed":71}')
