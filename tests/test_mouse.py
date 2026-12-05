@@ -90,6 +90,22 @@ class MouseLightingTests(unittest.TestCase):
             else:
                 self.assertEqual(frames[0][i], frames[100][i])
 
+    def test_mouse_gradient_is_uniform_by_column_and_linear_across_keypad(self):
+        _, lamps = read_geometry()
+        effect = Effect(lamps)
+        white = [[0, '#FFFFFF'], [100, '#FFFFFF']]
+        effect.configure(dict(DEFAULTS, mouse_clicks=True, mouse_range=45, gradient_stops=white))
+        ids = {l['input_Binding']: l['lamp_id'] for l in lamps if l['lamp_purposes']==1}
+        effect.click('left', 0)
+        for t in (0, .15, .5):
+            frame = effect.frame(t, 0)
+            for column in ((86,87,88), (85,97,94,91), (84,96,93,90), (83,95,92,89)):
+                self.assertEqual(len({frame[ids[u]] for u in column}), 1)
+            row = [frame[ids[u]][0] for u in (87,94,93,92)]
+            steps = [a-b for a,b in zip(row,row[1:])]
+            self.assertGreater(min(steps), 0)
+            self.assertLessEqual(max(steps)-min(steps), 1)
+
     def test_mouse_range_reduces_both_zones_without_changing_typing(self):
         _, lamps = read_geometry()
         frames, typed = {}, {}

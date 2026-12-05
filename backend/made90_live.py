@@ -68,9 +68,9 @@ class Effect:
     def __init__(self, lamps, style=None):
         keys = [l for l in lamps if l['lamp_purposes'] == 1]
         center = [(min(l[k] for l in keys) + max(l[k] for l in keys))/2 for k in ('x','y')]
-        def distances(x, y, x_scale=1000., y_scale=1000.):
+        def distances(x, y):
             # Project each spot horizontally onto the ambient strip.
-            return [math.hypot((l['x'] - x)/x_scale, (l['y'] - y)/y_scale if l['lamp_purposes']==1 else 0)
+            return [math.hypot((l['x'] - x)/1000., (l['y'] - y)/1000. if l['lamp_purposes']==1 else 0)
                     for l in lamps]
         self.center = distances(*center)
         self.style = style or MusicStyle({})
@@ -80,11 +80,8 @@ class Effect:
         self.ambient = [l['lamp_purposes']!=1 for l in lamps]
         xmin,xmax=min(l['x'] for l in keys),max(l['x'] for l in keys)
         ymin,ymax=min(l['y'] for l in keys),max(l['y'] for l in keys)
-        # Broaden the fingertip footprint toward the typing area. The hotspot
-        # stays on keypad + as the whole spot blooms and fades.
-        anchor = next((l for l in keys if l['input_Binding'] == 87), None)
-        mouse_x, mouse_y = (anchor['x'], anchor['y']) if anchor else (xmax, center[1])
-        self.mouse_distances = distances(mouse_x, mouse_y, x_scale=3800., y_scale=1100.)
+        # All rows share the same horizontal ramp, including the ambient strip.
+        self.mouse_distance_mm = [max(0., (xmax-l['x'])/1000.) for l in lamps]
         self.spectrum_map = [(min(2.,max(0.,2*(l['x']-xmin)/(xmax-xmin))),
                               (ymax-l['y'])/(ymax-ymin)) for l in lamps]
         self.band_energy = [0.,0.,0.]
@@ -119,7 +116,7 @@ class Effect:
 
     def click(self, button, now):
         if self.mouse_enabled and button in ('left', 'right'):
-            self.clicks = self.clicks[-15:] + [(now, self.mouse_distances)]
+            self.clicks = self.clicks[-15:] + [now]
 
     def frame(self, now, level, hits=(), detail=(0., 0., 0.), spectrum=(0., 0., 0.)):
         dt = .035 if self.previous_time is None else max(0., now - self.previous_time)
@@ -143,7 +140,7 @@ class Effect:
         # Remember each attack's maximum reach, including for short drum hits.
         self.beats.extend((t, v, self.span * extent_target) for t, v in hits)
         self.touch = [(t, d) for t,d in self.touch if (now-t)*self.touch_speed < .95]
-        self.clicks = [(t, d) for t,d in self.clicks if (now-t)*self.touch_speed < .95]
+        self.clicks = [t for t in self.clicks if (now-t)*self.touch_speed < .95]
         self.beats = [beat for beat in self.beats if (now-beat[0])*self.music_speed < .95]
         tail = max(0., 1 - max(0., now-self.last_sound-.08)/.35)
         if not tail:
@@ -161,16 +158,18 @@ class Effect:
             return [(0,0,0)] * len(self.center)
         result = []
         # Each spot has a filled core and a soft edge. Nearby taps add their heat.
-        spots = []
-        for events, scale in ((self.touch, self.touch_range), (self.clicks, self.mouse_range)):
-            for t, distances in events:
-                age = max(0., now-t)*self.touch_speed
-                radius = (46. + 57. * -math.expm1(-age/.105)) * scale
-                spots.append((distances, 1./radius, (1.-age/.95)**1.2))
+        def envelope(start, scale):
+            age = max(0., now-start)*self.touch_speed
+            reach = (46. + 57. * -math.expm1(-age/.105)) * scale
+            return 1./reach, (1.-age/.95)**1.2
+        spots = [(distances, *envelope(t, self.touch_range)) for t, distances in self.touch]
+        mouse_ramps = [envelope(t, 3.8*self.mouse_range) for t in self.clicks]
         radius = self.span * self.extent
         color_width = max(12., radius-self.core_radius)
         for i,d in enumerate(self.center):
             heat = 0.
+            for inverse_width, intensity in mouse_ramps:
+                heat += intensity * max(0., 1. - self.mouse_distance_mm[i]*inverse_width)
             for distances, inverse_radius, intensity in spots:
                 u = distances[i] * inverse_radius
                 if u < 1.:
