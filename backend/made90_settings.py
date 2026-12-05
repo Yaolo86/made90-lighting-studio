@@ -9,11 +9,11 @@ from made90_ipc import Mutex
 
 SETTINGS_FILE = Path(os.environ['LOCALAPPDATA']) / 'MADE90-Lighting' / 'settings.json'
 DEFAULTS = dict(core='#EAF6FF', edge='#1C59D4', brightness=100, touch_speed=100, music_speed=100,
-                touch_range=100, music_range=92, music_sensitivity=80, warm_touch=False,
+                touch_range=100, mouse_range=100, music_range=92, music_sensitivity=80, warm_touch=False,
                 ambient_brightness=68, music_mode='radial', mouse_clicks=False,
                 gradient_stops=[[0,'#EAF6FF'],[100,'#1C59D4']])
 LIMITS = dict(brightness=(0, 100), ambient_brightness=(0,100), touch_speed=(50, 200), music_speed=(50, 200),
-              touch_range=(20, 180), music_range=(0, 100), music_sensitivity=(0, 100))
+              touch_range=(20, 180), mouse_range=(20, 180), music_range=(0, 100), music_sensitivity=(0, 100))
 
 
 def color(v):
@@ -60,7 +60,11 @@ def read_settings():
         saved=json.loads(SETTINGS_FILE.read_text(encoding='utf-8'))
     except (ValueError,OSError):
         return values
-    return merge(values,{k:v for k,v in saved.items() if valid(k,v)}) if isinstance(saved,dict) else values
+    if not isinstance(saved,dict):
+        return values
+    if 'mouse_range' not in saved and valid('touch_range',saved.get('touch_range')):
+        saved['mouse_range'] = saved['touch_range']
+    return merge(values,{k:v for k,v in saved.items() if valid(k,v)})
 
 
 def save_settings(changes):

@@ -68,8 +68,9 @@ class Effect:
     def __init__(self, lamps, style=None):
         keys = [l for l in lamps if l['lamp_purposes'] == 1]
         center = [(min(l[k] for l in keys) + max(l[k] for l in keys))/2 for k in ('x','y')]
-        def distances(x, y):
-            return [math.hypot((l['x'] - x)/1000, (l['y'] - y)/1000 if l['lamp_purposes']==1 else 0)
+        def distances(x, y, x_scale=1000., y_scale=1000.):
+            # Project each spot horizontally onto the ambient strip.
+            return [math.hypot((l['x'] - x)/x_scale, (l['y'] - y)/y_scale if l['lamp_purposes']==1 else 0)
                     for l in lamps]
         self.center = distances(*center)
         self.style = style or MusicStyle({})
@@ -83,9 +84,7 @@ class Effect:
         # stays on keypad + as the whole spot blooms and fades.
         anchor = next((l for l in keys if l['input_Binding'] == 87), None)
         mouse_x, mouse_y = (anchor['x'], anchor['y']) if anchor else (xmax, center[1])
-        self.mouse_distances = [
-            math.hypot((l['x']-mouse_x)/3800., (l['y']-mouse_y)/1100.)
-            if l['lamp_purposes'] == 1 else math.inf for l in lamps]
+        self.mouse_distances = distances(mouse_x, mouse_y, x_scale=3800., y_scale=1100.)
         self.spectrum_map = [(min(2.,max(0.,2*(l['x']-xmin)/(xmax-xmin))),
                               (ymax-l['y'])/(ymax-ymin)) for l in lamps]
         self.band_energy = [0.,0.,0.]
@@ -104,6 +103,7 @@ class Effect:
         self.touch_speed = settings['touch_speed'] / 100
         self.music_speed = settings['music_speed'] / 100
         self.touch_range = settings['touch_range'] / 100
+        self.mouse_range = settings['mouse_range'] / 100
         self.span = self.full_span * settings['music_range'] / 100
         self.sensitivity = settings['music_sensitivity'] / 100
         self.warm_touch = settings['warm_touch']
@@ -162,10 +162,11 @@ class Effect:
         result = []
         # Each spot has a filled core and a soft edge. Nearby taps add their heat.
         spots = []
-        for t, distances in self.touch + self.clicks:
-            age = max(0., now-t)*self.touch_speed
-            radius = (46. + 57. * -math.expm1(-age/.105)) * self.touch_range
-            spots.append((distances, 1./radius, (1.-age/.95)**1.2))
+        for events, scale in ((self.touch, self.touch_range), (self.clicks, self.mouse_range)):
+            for t, distances in events:
+                age = max(0., now-t)*self.touch_speed
+                radius = (46. + 57. * -math.expm1(-age/.105)) * scale
+                spots.append((distances, 1./radius, (1.-age/.95)**1.2))
         radius = self.span * self.extent
         color_width = max(12., radius-self.core_radius)
         for i,d in enumerate(self.center):

@@ -44,7 +44,9 @@ class MouseLightingTests(unittest.TestCase):
         _, lamps = read_geometry()
         effect = Effect(lamps)
         ids = {l['input_Binding']: l['lamp_id'] for l in lamps if l['lamp_purposes'] == 1}
-        key_ids = {l['lamp_id'] for l in lamps if l['lamp_purposes'] == 1}
+        strip = [l for l in lamps if l['lamp_purposes'] != 1]
+        near = min(strip, key=lambda l: abs(l['x'] - lamps[ids[87]]['x']))['lamp_id']
+        far = min(strip, key=lambda l: l['x'])['lamp_id']
         for button in ('left', 'right'):
             effect.configure(dict(DEFAULTS, mouse_clicks=True))
             effect.click(button, 0)
@@ -56,8 +58,8 @@ class MouseLightingTests(unittest.TestCase):
                 frame = effect.frame(tick/100, 0)
                 self.assertEqual(frame[ids[87]], fingertip.frame(tick/100, 0)[ids[87]])
                 self.assertEqual(sum(frame[ids[87]]), max(map(sum, frame)))
-                self.assertTrue(all(i in key_ids for i,c in enumerate(frame) if any(c)))
                 if tick == 25:
+                    self.assertGreater(sum(frame[near]), sum(frame[far]))
                     row = [sum(frame[ids[u]]) for u in (87, 94, 92, 13, 4)]
                     self.assertTrue(all(a > b for a,b in zip(row, row[1:])))
                     self.assertGreater(row[-1], 0)
@@ -69,3 +71,38 @@ class MouseLightingTests(unittest.TestCase):
         effect.configure(dict(DEFAULTS, mouse_clicks=False))
         effect.click('right', 3.1)
         self.assertEqual(effect.clicks, [])
+
+    def test_mouse_strip_brightness_is_independent(self):
+        _, lamps = read_geometry()
+        effect = Effect(lamps)
+        frames = {}
+        for brightness in (100, 50, 0):
+            effect.configure(dict(DEFAULTS, mouse_clicks=True, ambient_brightness=brightness))
+            if brightness == 100:
+                effect.click('left', 0)
+            frames[brightness] = effect.frame(.1, 0)
+        self.assertTrue(any(any(c) for c,a in zip(frames[100],effect.ambient) if a))
+        for i,ambient in enumerate(effect.ambient):
+            if ambient:
+                self.assertEqual(frames[0][i], (0,0,0))
+                for half,full in zip(frames[50][i],frames[100][i]):
+                    self.assertLessEqual(abs(2*half-full), 1)
+            else:
+                self.assertEqual(frames[0][i], frames[100][i])
+
+    def test_mouse_range_reduces_both_zones_without_changing_typing(self):
+        _, lamps = read_geometry()
+        frames, typed = {}, {}
+        for radius in (45, 100):
+            effect = Effect(lamps)
+            effect.configure(dict(DEFAULTS, mouse_clicks=True, mouse_range=radius))
+            effect.click('left', 0)
+            frames[radius] = effect.frame(.25, 0)
+            effect.press(10, 2)
+            typed[radius] = effect.frame(2.25, 0)
+        self.assertEqual(typed[45], typed[100])
+        for ambient in (True, False):
+            def count(radius):
+                return sum(max(c)>15 for c,a in zip(frames[radius], effect.ambient) if a==ambient)
+            self.assertGreater(count(45), 0)
+            self.assertLess(count(45), count(100))
