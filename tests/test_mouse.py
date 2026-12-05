@@ -40,24 +40,34 @@ class MouseLightingTests(unittest.TestCase):
         self.assertEqual(clicks, ['left', 'right', 'left', 'right'])
         self.assertEqual(keys, [10, 10])
 
-    def test_click_is_local_fades_and_layers_with_other_inputs(self):
+    def test_click_sweeps_left_across_keys_and_layers_with_other_inputs(self):
         _, lamps = read_geometry()
         effect = Effect(lamps)
         ids = {l['input_Binding']: l['lamp_id'] for l in lamps if l['lamp_purposes'] == 1}
-        for button, usage in [('left', 92), ('right', 94)]:
+        key_ids = {l['lamp_id'] for l in lamps if l['lamp_purposes'] == 1}
+        for button in ('left', 'right'):
             effect.configure(dict(DEFAULTS, mouse_clicks=True))
             effect.click(button, 0)
             frame = effect.frame(0, 0)
-            self.assertEqual(frame[ids[usage]], (234, 246, 255))
-            self.assertTrue(any(any(frame[l['lamp_id']]) for l in lamps if l['lamp_purposes'] != 1))
-            for key, i in ids.items():
-                if not 83 <= key <= 99:
-                    self.assertEqual(frame[i], (0, 0, 0))
+            self.assertEqual({i for i,c in enumerate(frame) if any(c)}, {ids[u] for u in (86,87,88)})
+            onsets = {}
+            peaks = {}
+            for tick in range(180):
+                frame = effect.frame(tick/100, 0)
+                for i, color in enumerate(frame):
+                    if any(color):
+                        self.assertIn(i, key_ids)
+                        onsets.setdefault(i, tick)
+                        peaks[i] = max(peaks.get(i, 0), sum(color))
+            self.assertEqual(onsets.keys(), key_ids)
+            for right, left in ((87,92),(92,82),(82,13),(13,4),(4,41)):
+                self.assertGreater(onsets[ids[left]], onsets[ids[right]])
+                self.assertGreater(peaks[ids[right]], peaks[ids[left]])
             self.assertFalse(any(map(any, effect.frame(2, 0))))
         effect.click('left', 3)
         effect.press(4, 3)
         frame = effect.frame(3, .4, [(3, .7)])
-        self.assertTrue(all(any(frame[ids[key]]) for key in (4, 92, 10)))
+        self.assertTrue(all(any(frame[ids[key]]) for key in (4, 87, 10)))
         effect.configure(dict(DEFAULTS, mouse_clicks=False))
         effect.click('right', 3.1)
         self.assertEqual(effect.clicks, [])
