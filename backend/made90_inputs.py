@@ -31,6 +31,20 @@ class Key(ct.Structure):
                 ('vkey', wt.WORD), ('message', wt.UINT), ('extra', wt.ULONG)]
 
 
+class Mouse(ct.Structure):
+    # RAWMOUSE's aligned ULONG union contains the button flags in its low word.
+    _fields_ = [('flags', wt.WORD), ('buttons', wt.DWORD), ('raw_buttons', wt.DWORD),
+                ('dx', wt.LONG), ('dy', wt.LONG), ('extra', wt.DWORD)]
+
+
+class Payload(ct.Union):
+    _fields_ = [('key', Key), ('mouse', Mouse)]
+
+
+class Packet(ct.Structure):
+    _fields_ = [('header', Header), ('data', Payload)]
+
+
 # Physical PC set-1 scan codes to USB keyboard usages from Hive's geometry.
 SCAN = dict(enumerate([
     0,41,30,31,32,33,34,35,36,37,38,39,45,46,42,43,
@@ -56,6 +70,16 @@ class Keyboard:
             raise ct.WinError(ct.get_last_error())
         self.sources = {}
         self.held = set()
+        self.mouse_enabled = False
+        self.packet = Packet()
+
+    def enable_mouse(self, enabled):
+        if self.mouse_enabled == enabled:
+            return
+        sub = Subscription(1, 2, 0x100 if enabled else 1, self.window if enabled else None)
+        if not u.RegisterRawInputDevices(ct.byref(sub), 1, ct.sizeof(sub)):
+            raise ct.WinError(ct.get_last_error())
+        self.mouse_enabled = enabled
 
     def _is_made90(self, device):
         if device not in self.sources:
@@ -65,18 +89,24 @@ class Keyboard:
             self.sources[device] = n != 0xffffffff and 'VID_3854&PID_0303&' in name.value.upper()
         return self.sources[device]
 
-    def _read(self, ref, press):
-        header = Header()
-        size = wt.UINT(ct.sizeof(header))
-        if u.GetRawInputData(ref, 0x10000005, ct.byref(header), ct.byref(size), ct.sizeof(header)) != ct.sizeof(header):
+    def _read(self, ref, press, click):
+        packet = self.packet
+        size = wt.UINT(ct.sizeof(packet))
+        length = u.GetRawInputData(ref, 0x10000003, ct.byref(packet), ct.byref(size), ct.sizeof(Header))
+        if length == 0xffffffff or length < ct.sizeof(Header):
             return
-        if header.type != 1 or not self._is_made90(header.device):
+        header = packet.header
+        if header.type == 0:
+            if self.mouse_enabled and length >= Packet.data.offset + ct.sizeof(Mouse):
+                buttons = packet.data.mouse.buttons
+                if buttons & 1:
+                    click('left')
+                if buttons & 4:
+                    click('right')
             return
-        buf = ct.create_string_buffer(ct.sizeof(Header) + ct.sizeof(Key))
-        size = wt.UINT(len(buf))
-        if u.GetRawInputData(ref, 0x10000003, buf, ct.byref(size), ct.sizeof(Header)) != len(buf):
+        if header.type != 1 or length < Packet.data.offset + ct.sizeof(Key) or not self._is_made90(header.device):
             return
-        key = Key.from_buffer(buf, ct.sizeof(Header))
+        key = packet.data.key
         usage = (EXT if key.flags & 2 else SCAN).get(key.scan)
         if not usage:
             return
@@ -87,17 +117,18 @@ class Keyboard:
             self.held.add(identity)
             press(usage)
 
-    def poll(self, press):
+    def poll(self, press, click):
         msg = wt.MSG()
         while u.PeekMessageW(ct.byref(msg), self.window, 0, 0, 1):
             if msg.message == 0xff:
-                self._read(msg.lParam, press)
+                self._read(msg.lParam, press, click)
             elif msg.message == 0xfe:
                 self.sources.clear()
                 self.held.clear()
             u.DispatchMessageW(ct.byref(msg))
 
     def close(self):
+        self.enable_mouse(False)
         sub = Subscription(1, 6, 1, None)
         u.RegisterRawInputDevices(ct.byref(sub), 1, ct.sizeof(sub))
         u.DestroyWindow(self.window)

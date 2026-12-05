@@ -13,6 +13,7 @@ def schema():
           'minItems':2,'maxItems':2}
     props={k:{'type':'integer','minimum':lo,'maximum':hi} for k,(lo,hi) in LIMITS.items()}
     props.update(core=rgb,edge=rgb,music_mode={'enum':['radial','spectrum']},warm_touch={'type':'boolean'},
+                 mouse_clicks={'type':'boolean'},
                  gradient_stops={'type':'array','minItems':2,'maxItems':8,'items':stop,
                                  'description':'Center to edge. Positions must be strictly increasing.'})
     return {'$schema':'https://json-schema.org/draft/2020-12/schema','title':'MADE90 settings patch v1',

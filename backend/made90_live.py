@@ -76,6 +76,17 @@ class Effect:
         self.full_span = max(self.center)
         self.core_radius = min(d for d,lamp in zip(self.center, lamps) if lamp['lamp_purposes']==1)
         self.from_key = {l['input_Binding']:distances(l['x'], l['y']) for l in keys if l['input_Binding']}
+        self.mouse_spots = {}
+        keypad = [l for l in keys if 83 <= l['input_Binding'] <= 99]
+        if keypad:
+            left_edge = min(l['x'] for l in keypad)
+            keypad_ids = {l['lamp_id'] for l in keypad}
+            right_zone = [l['lamp_id'] in keypad_ids if l['lamp_purposes'] == 1 else l['x'] >= left_edge
+                          for l in lamps]
+            for button, usage in [('left', 92), ('right', 94)]:
+                if usage in self.from_key:
+                    self.mouse_spots[button] = [
+                        d if inside else math.inf for d, inside in zip(self.from_key[usage], right_zone)]
         self.ambient = [l['lamp_purposes']!=1 for l in lamps]
         xmin,xmax=min(l['x'] for l in keys),max(l['x'] for l in keys)
         ymin,ymax=min(l['y'] for l in keys),max(l['y'] for l in keys)
@@ -83,6 +94,7 @@ class Effect:
                               (ymax-l['y'])/(ymax-ymin)) for l in lamps]
         self.band_energy = [0.,0.,0.]
         self.touch = []
+        self.clicks = []
         self.beats = []
         self.last_sound = -10.
         self.energy = 0.
@@ -99,12 +111,19 @@ class Effect:
         self.span = self.full_span * settings['music_range'] / 100
         self.sensitivity = settings['music_sensitivity'] / 100
         self.warm_touch = settings['warm_touch']
+        self.mouse_enabled = settings['mouse_clicks']
+        if not self.mouse_enabled:
+            self.clicks.clear()
         self.music_mode = settings['music_mode']
         self.gain = [settings['ambient_brightness']/100 if ambient else 1. for ambient in self.ambient]
 
     def press(self, usage, now):
         if usage in self.from_key:
             self.touch = self.touch[-24:] + [(now, self.from_key[usage])]
+
+    def click(self, button, now):
+        if self.mouse_enabled and button in self.mouse_spots:
+            self.clicks = self.clicks[-15:] + [(now, self.mouse_spots[button])]
 
     def frame(self, now, level, hits=(), detail=(0., 0., 0.), spectrum=(0., 0., 0.)):
         dt = .035 if self.previous_time is None else max(0., now - self.previous_time)
@@ -128,6 +147,7 @@ class Effect:
         # Remember each attack's maximum reach, including for short drum hits.
         self.beats.extend((t, v, self.span * extent_target) for t, v in hits)
         self.touch = [(t, d) for t,d in self.touch if (now-t)*self.touch_speed < .95]
+        self.clicks = [(t, d) for t,d in self.clicks if (now-t)*self.touch_speed < .95]
         self.beats = [beat for beat in self.beats if (now-beat[0])*self.music_speed < .95]
         tail = max(0., 1 - max(0., now-self.last_sound-.08)/.35)
         if not tail:
@@ -141,12 +161,12 @@ class Effect:
                     self.band_energy[j]=0.
         else:
             self.band_energy=[0.,0.,0.]
-        if not self.touch and not self.beats and not self.energy and not any(self.band_energy):
+        if not self.touch and not self.clicks and not self.beats and not self.energy and not any(self.band_energy):
             return [(0,0,0)] * len(self.center)
         result = []
         # Each spot has a filled core and a soft edge. Nearby taps add their heat.
         spots = []
-        for t, distances in self.touch:
+        for t, distances in self.touch + self.clicks:
             age = max(0., now-t)*self.touch_speed
             radius = (46. + 57. * -math.expm1(-age/.105)) * self.touch_range
             spots.append((distances, 1./radius, (1.-age/.95)**1.2))
@@ -231,12 +251,16 @@ def run(args):
         next_connect = next_check = next_status = next_refresh = next_settings = 0
         last_activity = start
         active = False
+        next_mouse_check = 0
         previous = None
         def press(usage):
             nonlocal touch_count, last_activity
             last_activity = time.monotonic()
             effect.press(usage, last_activity)
             touch_count += 1
+        def click(button):
+            if not active:
+                effect.click(button, time.monotonic())
         while K.WaitForSingleObject(event,0) != 0:
             now = time.monotonic()
             if args.seconds and now-start>=args.seconds:
@@ -253,7 +277,12 @@ def run(args):
                     next_geometry = now + 10
                 active = hive_sync_active(chip)
                 next_check = now + .8
-            keyboard.poll(press)
+            if keyboard.mouse_enabled != effect.mouse_enabled and now >= next_mouse_check:
+                try:
+                    keyboard.enable_mouse(effect.mouse_enabled)
+                except OSError:
+                    next_mouse_check = now + 2
+            keyboard.poll(press, click)
             if active:
                 if lights:
                     # Hive has already selected its own output. Leave its mode intact.

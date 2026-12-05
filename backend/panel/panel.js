@@ -134,11 +134,13 @@ function render(){
   let body;
   if(current==='general') body=heading('E790','blue','全局配色','设置中心到外缘的颜色过渡。')+rampHTML()+range('brightness')+range('ambient_brightness')+'<div class="row"><div><strong>我的方案</strong><p>保存当前配色和参数，一键切换</p></div><div class="profilebox"><input id="profileName" maxlength="48" placeholder="新方案名称"><button class="quiet" id="storeProfile">保存</button><select aria-label="已保存的方案" id="profileList"></select><button class="quiet" id="loadProfile">应用</button></div></div>';
   if(current==='touch') body=heading('E815','violet','指尖热区','选择按键颜色，再调整晕开的手感。')+'<div class="choices">'+choice(false,'跟随全局配色','使用中心色与外缘色')+choice(true,'经典暖色','暖黄中心 · 橙红外缘')+'</div>'+range('touch_speed')+range('touch_range');
+  if(current==='touch') body+='<div class="row"><div><strong id="mouseLabel">鼠标点击联动</strong><p>左键从小键盘 4 晕开，右键从 6 晕开。沿用上方的配色、速度和范围。</p></div><button id="mouseClicks" class="quiet" role="switch" aria-labelledby="mouseLabel"></button></div>';
   if(current==='music') body=heading('E8D6','green','音乐效果','选择中心光波，或让低、中、高频分别点亮键盘左、中、右区。')+'<div class="choices"><button class="choice" data-mode="radial">中心扩散</button><button class="choice" data-mode="spectrum">三频分区</button></div>'+range('music_speed')+range('music_range')+range('music_sensitivity');
   $('#controls').innerHTML='<section class="card">'+body+'</section>';
   document.querySelectorAll('[data-range]').forEach(el=>el.oninput=()=>update({[el.id]:Number(el.value)}));
   document.querySelectorAll('[data-warm]').forEach(el=>el.onclick=()=>{update({warm_touch:el.dataset.warm==='true'});tap(exampleKey)});
   document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>update({music_mode:b.dataset.mode}));
+  if(current==='touch') $('#mouseClicks').onclick=()=>update({mouse_clicks:!values.mouse_clicks});
   if(current==='general')bindProfiles();
   syncControls();draw();
 }
@@ -176,6 +178,11 @@ async function bindProfiles(){
   try{await refresh()}catch(e){if(list.isConnected)message('无法读取方案列表',true)}
 }
 function syncControls(){
+  const mouseSwitch=$('#mouseClicks');
+  if(mouseSwitch){
+    mouseSwitch.setAttribute('aria-checked',String(values.mouse_clicks));
+    mouseSwitch.textContent=values.mouse_clicks?'已开启':'已关闭';
+  }
   document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('selected',values.music_mode===b.dataset.mode);b.setAttribute('aria-pressed',values.music_mode===b.dataset.mode)});
 
   document.documentElement.style.setProperty('--edge',values.edge);

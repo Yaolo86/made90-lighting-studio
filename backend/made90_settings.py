@@ -10,7 +10,7 @@ from made90_ipc import Mutex
 SETTINGS_FILE = Path(os.environ['LOCALAPPDATA']) / 'MADE90-Lighting' / 'settings.json'
 DEFAULTS = dict(core='#EAF6FF', edge='#1C59D4', brightness=100, touch_speed=100, music_speed=100,
                 touch_range=100, music_range=92, music_sensitivity=80, warm_touch=False,
-                ambient_brightness=68, music_mode='radial',
+                ambient_brightness=68, music_mode='radial', mouse_clicks=False,
                 gradient_stops=[[0,'#EAF6FF'],[100,'#1C59D4']])
 LIMITS = dict(brightness=(0, 100), ambient_brightness=(0,100), touch_speed=(50, 200), music_speed=(50, 200),
               touch_range=(20, 180), music_range=(0, 100), music_sensitivity=(0, 100))
@@ -26,7 +26,7 @@ def valid(key,v):
         return type(v) is int and lo<=v<=hi
     if key in ('core','edge'):
         return color(v)
-    if key=='warm_touch':
+    if key in ('warm_touch','mouse_clicks'):
         return isinstance(v,bool)
     if key=='music_mode':
         return v in ('radial','spectrum')
